@@ -27,3 +27,10 @@ textarea {
 button {
   cursor: pointer;
 }
+
+@theme {
+  --color-violet-300: #f58aa4;
+  --color-violet-400: #d94a68;
+  --color-violet-500: #b1123d;
+  --color-violet-950: #3b0717;
+}

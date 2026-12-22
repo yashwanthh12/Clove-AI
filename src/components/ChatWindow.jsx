@@ -6,7 +6,7 @@ function SparkleIcon() {
   )
 }
 
-function ChatWindow({ messages, suggestions, onSuggestionClick, isLoading, error, onRetry }) {
+function ChatWindow({ messages, isLoading, error, onRetry }) {
   const hasMessages = messages.length > 0
 
   return (
@@ -34,22 +34,6 @@ function ChatWindow({ messages, suggestions, onSuggestionClick, isLoading, error
               </h1>
               <p className="mx-auto mt-3 max-w-md text-center text-sm leading-6 text-zinc-400">Ask a question, explore an idea, or take the first step on something new.</p>
 
-              <div className="mt-9 grid gap-2.5 sm:grid-cols-2">
-                {suggestions.map((suggestion) => (
-                  <button
-                    key={suggestion}
-                    type="button"
-                    onClick={() => onSuggestionClick(suggestion)}
-                    disabled={isLoading}
-                    className="group flex min-h-14 items-center justify-between gap-4 rounded-xl border border-white/[0.07] bg-[#19191e] px-4 py-3 text-left text-sm text-zinc-300 transition hover:border-violet-400/30 hover:bg-violet-400/[0.05] hover:text-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300"
-                  >
-                    <span>{suggestion}</span>
-                    <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-zinc-600 transition group-hover:translate-x-0.5 group-hover:text-violet-300" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                      <path d="M5 12h14m-6-6 6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  </button>
-                ))}
-              </div>
             </div>
           ) : (
             <div className="space-y-6 pb-6" aria-live="polite">
