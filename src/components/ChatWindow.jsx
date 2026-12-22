@@ -6,6 +6,16 @@ function SparkleIcon() {
   )
 }
 
+function cleanAssistantReply(content) {
+  return content
+    .replace(/\\\[|\\\]/g, '')
+    .replace(/\\boxed\{([^{}]*)\}/g, '$1')
+    .replace(/\\,/g, ',')
+    .replace(/\\times/g, '\u00d7')
+    .replace(/\*\*(.*?)\*\*/gs, '$1')
+    .trim()
+}
+
 function ChatWindow({ messages, isLoading, error, onRetry }) {
   const hasMessages = messages.length > 0
 
@@ -30,7 +40,7 @@ function ChatWindow({ messages, isLoading, error, onRetry }) {
               </div>
               <p className="text-center text-xs font-medium uppercase tracking-[0.2em] text-violet-300/80">Welcome to Clove</p>
               <h1 className="mx-auto mt-4 max-w-xl text-center text-3xl font-semibold tracking-tight text-zinc-100 sm:text-4xl">
-                What would you like to <span className="text-violet-300">work through?</span>
+                What would you like to <span className="text-violet-300">dive</span> into?
               </h1>
               <p className="mx-auto mt-3 max-w-md text-center text-sm leading-6 text-zinc-400">Ask a question, explore an idea, or take the first step on something new.</p>
 
@@ -43,7 +53,9 @@ function ChatWindow({ messages, isLoading, error, onRetry }) {
                     {message.role === 'assistant' ? <SparkleIcon /> : 'Y'}
                   </div>
                   <div className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-6 sm:max-w-[78%] ${message.role === 'user' ? 'bg-violet-500 text-white' : 'border border-white/[0.06] bg-[#19191e] text-zinc-300'}`}>
-                    <p className="whitespace-pre-wrap">{message.content}</p>
+                    <p className="whitespace-pre-wrap">
+                      {message.role === 'assistant' ? cleanAssistantReply(message.content) : message.content}
+                    </p>
                   </div>
                 </article>
               ))}

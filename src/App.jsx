@@ -3,29 +3,12 @@ import ChatWindow from './components/ChatWindow.jsx'
 import MessageInput from './components/MessageInput.jsx'
 import Sidebar from './components/Sidebar.jsx'
 
-const suggestions = [
-  'Explain a complex topic simply',
-  'Help me brainstorm an idea',
-  'Write a clear, thoughtful email',
-  'Plan a productive week',
-]
-
-async function mockChatRequest({ message, conversation_id }) {
-  // Keep the same request and response shape planned for POST /chat.
-  await new Promise((resolve) => window.setTimeout(resolve, 650))
-  const topic = message.trim().replace(/[.!?]+$/, '')
-  return {
-    reply: `Here's a helpful starting point for "${topic}": break it into a few clear steps, identify what matters most, and tackle one piece at a time. If you share a little more context, I can make this answer more specific.`,
-    conversation_id: conversation_id ?? crypto.randomUUID(),
-  }
-}
 
 function App() {
   const [messages, setMessages] = useState([])
-  const [conversationId, setConversationId] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
-  const [failedMessage, setFailedMessage] = useState('')
+  const [failedRequest, setFailedRequest] = useState(null)
   const requestVersion = useRef(0)
 
   async function sendMessage(text, { retry = false } = {}) {
@@ -33,7 +16,10 @@ function App() {
     if (!content || isLoading) return
 
     const version = requestVersion.current
-    const activeConversationId = conversationId ?? crypto.randomUUID()
+    const history = retry
+      ? (failedRequest?.history ?? [])
+      : messages.map(({ role, content }) => ({ role, content }))
+
     if (!retry) {
       setMessages((currentMessages) => [
         ...currentMessages,
@@ -43,24 +29,41 @@ function App() {
 
     setIsLoading(true)
     setError('')
-    setFailedMessage('')
+    setFailedRequest(null)
 
     try {
-      const response = await mockChatRequest({
-        message: content,
-        conversation_id: activeConversationId,
+      const response = await fetch('http://localhost:8000/chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ message: content, history }),
       })
       if (version !== requestVersion.current) return
 
-      setConversationId(response.conversation_id)
+      const data = await response.json()
+      if (!response.ok) {
+        setError(typeof data.detail === 'string' ? data.detail : 'Clove could not reply. Please try again.')
+        setFailedRequest({ message: content, history })
+        return
+      }
+      if (typeof data.reply !== 'string' || !data.reply.trim()) {
+        throw new Error('The chat service returned an invalid response.')
+      }
+
       setMessages((currentMessages) => [
         ...currentMessages,
-        { id: crypto.randomUUID(), role: 'assistant', content: response.reply },
+        { id: crypto.randomUUID(), role: 'assistant', content: data.reply },
       ])
-    } catch {
+    } catch (requestError) {
       if (version !== requestVersion.current) return
-      setError('Clove could not reply just now. Please try again.')
-      setFailedMessage(content)
+      setError(
+        requestError instanceof TypeError
+          ? 'Could not connect to Clove. Check that the FastAPI server is running, then try again.'
+          : 'Clove could not reply just now. Please try again.',
+      )
+      setFailedRequest({ message: content, history })
     } finally {
       if (version === requestVersion.current) setIsLoading(false)
     }
@@ -69,10 +72,9 @@ function App() {
   function startNewChat() {
     requestVersion.current += 1
     setMessages([])
-    setConversationId(null)
     setIsLoading(false)
     setError('')
-    setFailedMessage('')
+    setFailedRequest(null)
   }
 
   return (
@@ -81,11 +83,9 @@ function App() {
       <main className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
         <ChatWindow
           messages={messages}
-          suggestions={suggestions}
-          onSuggestionClick={sendMessage}
           isLoading={isLoading}
           error={error}
-          onRetry={() => sendMessage(failedMessage, { retry: true })}
+          onRetry={() => sendMessage(failedRequest?.message ?? '', { retry: true })}
         />
         <MessageInput onSend={sendMessage} isLoading={isLoading} />
       </main>

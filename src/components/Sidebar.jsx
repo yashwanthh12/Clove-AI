@@ -36,12 +36,6 @@ function Sidebar({ onNewChat }) {
           </svg>
           <span className="hidden sm:inline">Chat</span>
         </a>
-        <button type="button" title="Explore" className="flex h-10 w-full items-center justify-center gap-3 rounded-lg px-3 text-sm text-zinc-400 transition hover:bg-white/[0.04] hover:text-zinc-200 sm:justify-start">
-          <svg viewBox="0 0 24 24" className="size-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-            <circle cx="12" cy="12" r="8.5" /><path d="m14.9 9.1-1.8 4-4 1.8 1.8-4 4-1.8Z" strokeLinejoin="round" />
-          </svg>
-          <span className="hidden sm:inline">Explore</span>
-        </button>
       </nav>
 
       <div className="mt-auto hidden rounded-xl border border-white/[0.07] bg-white/[0.025] p-3 sm:block">
