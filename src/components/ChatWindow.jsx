@@ -1,3 +1,6 @@
+import ReactMarkdown from 'react-markdown'
+import { preservePowerNotation } from '../chatMarkdown.js'
+
 function SparkleIcon() {
   return (
     <svg viewBox="0 0 24 24" className="size-5 fill-current" aria-hidden="true">
@@ -6,17 +9,7 @@ function SparkleIcon() {
   )
 }
 
-function cleanAssistantReply(content) {
-  return content
-    .replace(/\\\[|\\\]/g, '')
-    .replace(/\\boxed\{([^{}]*)\}/g, '$1')
-    .replace(/\\,/g, ',')
-    .replace(/\\times/g, '\u00d7')
-    .replace(/\*\*(.*?)\*\*/gs, '$1')
-    .trim()
-}
-
-function ChatWindow({ messages, isLoading, error, onRetry }) {
+function ChatWindow({ messages, isLoading, error, contextNotice, onRetry }) {
   const hasMessages = messages.length > 0
 
   return (
@@ -47,17 +40,30 @@ function ChatWindow({ messages, isLoading, error, onRetry }) {
             </div>
           ) : (
             <div className="space-y-6 pb-6" aria-live="polite">
+              {contextNotice && (
+                <p className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3 text-xs leading-5 text-zinc-400">
+                  {contextNotice}
+                </p>
+              )}
               {messages.map((message) => (
+                message.role === 'assistant' && !message.content ? null : (
                 <article key={message.id} className={`flex gap-3 sm:gap-4 ${message.role === 'user' ? 'flex-row-reverse' : ''}`}>
                   <div className={`grid size-8 shrink-0 place-items-center rounded-xl text-xs font-semibold ${message.role === 'assistant' ? 'bg-violet-500/15 text-violet-300' : 'bg-zinc-700 text-zinc-200'}`} aria-hidden="true">
                     {message.role === 'assistant' ? <SparkleIcon /> : 'Y'}
                   </div>
                   <div className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-6 sm:max-w-[78%] ${message.role === 'user' ? 'bg-violet-500 text-white' : 'border border-white/[0.06] bg-[#19191e] text-zinc-300'}`}>
-                    <p className="whitespace-pre-wrap">
-                      {message.role === 'assistant' ? cleanAssistantReply(message.content) : message.content}
-                    </p>
+                    {message.role === 'assistant' ? (
+                      <div className="break-words [&_a]:text-violet-300 [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-violet-300/40 [&_blockquote]:pl-3 [&_blockquote]:text-zinc-400 [&_code]:rounded [&_code]:bg-black/25 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-violet-200 [&_h1]:mb-2 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:text-base [&_h2]:font-semibold [&_li]:my-1 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-black/30 [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5">
+                        <ReactMarkdown remarkPlugins={[preservePowerNotation]} skipHtml>
+                          {message.content}
+                        </ReactMarkdown>
+                      </div>
+                    ) : (
+                      <p className="whitespace-pre-wrap">{message.content}</p>
+                    )}
                   </div>
                 </article>
+                )
               ))}
               {isLoading && (
                 <div className="flex items-center gap-3 sm:gap-4" role="status" aria-label="Clove is replying">

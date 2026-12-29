@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { MAX_CHAT_MESSAGE_CHARACTERS } from '../chatContext.js'
 
 function MessageInput({ onSend, isLoading }) {
   const [draft, setDraft] = useState('')
@@ -6,14 +7,16 @@ function MessageInput({ onSend, isLoading }) {
   function handleSubmit(event) {
     event.preventDefault()
     const message = draft.trim()
-    if (!message) return
-    onSend(message)
+    if (!message || isLoading) return
+    const accepted = onSend(message)
+    if (accepted === false) return
     setDraft('')
   }
 
   function handleKeyDown(event) {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
+      if (isLoading) return
       handleSubmit(event)
     }
   }
@@ -26,6 +29,7 @@ function MessageInput({ onSend, isLoading }) {
           <textarea
             id="message"
             value={draft}
+            maxLength={MAX_CHAT_MESSAGE_CHARACTERS}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={handleKeyDown}
             rows={2}
