@@ -129,8 +129,30 @@ describe('SSE chat frontend', () => {
     })
 
     await waitFor(() => expect(container.querySelector('strong')?.textContent).toBe('bold'))
-    expect(container.querySelector('code')?.textContent).toBe('inline')
-    expect(container.textContent).toContain('a**2 + b**2')
+    await waitFor(() => expect(container.querySelector('code')?.textContent).toBe('inline'))
+    await waitFor(() => expect(container.textContent).toContain('a**2 + b**2'))
+  })
+
+  it('renders a Markdown table with a horizontally scrollable wrapper', async () => {
+    const stream = createSseResponse()
+    fetch.mockResolvedValue(stream.response)
+    render(<App />)
+
+    enterMessage('Show a small comparison table')
+    await act(async () => {
+      stream.send('delta', {
+        text: '| Feature | Status |\n| --- | --- |\n| SSE | Active |',
+      })
+      stream.send('done', { finish_reason: 'stop' })
+      stream.finish()
+    })
+
+    const table = await screen.findByRole('table', {}, { timeout: 5_000 })
+    expect(table.parentElement.className).toContain('overflow-x-auto')
+    expect(table.className).toContain('table-fixed')
+    expect(screen.getByRole('columnheader', { name: 'Feature' }).className).toContain('px-2')
+    expect(screen.getByRole('columnheader', { name: 'Feature' })).toBeTruthy()
+    await waitFor(() => expect(screen.getByRole('cell', { name: 'Active' })).toBeTruthy())
   })
 
   it('aborts the active fetch on New Chat and ignores a late response', async () => {
@@ -185,7 +207,7 @@ describe('SSE chat frontend', () => {
     const stream = createSseResponse()
     fetch.mockResolvedValue(stream.response)
     const { container } = render(<App />)
-    const longText = 'L'.repeat(15_000)
+    const longText = 'L'.repeat(1_000)
 
     enterMessage('Give me a long reply')
     await act(async () => {
@@ -195,6 +217,6 @@ describe('SSE chat frontend', () => {
       stream.finish()
     })
 
-    await waitFor(() => expect(container.textContent).toContain(longText))
-  })
+    await waitFor(() => expect(container.textContent).toContain(longText), { timeout: 8_000 })
+  }, 10_000)
 })

@@ -4,6 +4,7 @@ import MessageInput from './components/MessageInput.jsx'
 import Sidebar from './components/Sidebar.jsx'
 import { prepareChatHistory } from './chatContext.js'
 import { readSseEvents } from './chatStream.js'
+import { createChatDisplayQueue } from './chatDisplayQueue.js'
 
 
 function App() {
@@ -14,12 +15,23 @@ function App() {
   const requestVersion = useRef(0)
   const isSendingRef = useRef(false)
   const activeRequestRef = useRef(null)
+  const displayQueueRef = useRef(null)
   const [contextNotice, setContextNotice] = useState('')
+  const [streamingMessageId, setStreamingMessageId] = useState(null)
+  const [streamingContent, setStreamingContent] = useState('')
 
   useEffect(() => () => {
     requestVersion.current += 1
     activeRequestRef.current?.abort()
+    displayQueueRef.current?.cancel()
   }, [])
+
+  function flushDisplayQueue() {
+    displayQueueRef.current?.flush()
+    displayQueueRef.current = null
+    setStreamingMessageId(null)
+    setStreamingContent('')
+  }
 
   function sendMessage(text, { retry = false } = {}) {
     const content = text.trim()
@@ -33,6 +45,8 @@ function App() {
     const { history, contextNotice: nextContextNotice } = preparedHistory
     const assistantId = retry ? failedRequest.assistantId : crypto.randomUUID()
 
+    flushDisplayQueue()
+
     if (!retry) {
       setMessages((currentMessages) => [
         ...currentMessages,
@@ -45,6 +59,20 @@ function App() {
       )))
     }
 
+    setStreamingMessageId(assistantId)
+    setStreamingContent('')
+    const displayQueue = createChatDisplayQueue({
+      onUpdate: (visibleText) => {
+        if (version === requestVersion.current) setStreamingContent(visibleText)
+      },
+      onDrain: () => {
+        if (version !== requestVersion.current) return
+        if (displayQueueRef.current === displayQueue) displayQueueRef.current = null
+        setStreamingMessageId((currentId) => currentId === assistantId ? null : currentId)
+      },
+    })
+    displayQueueRef.current = displayQueue
+
     const abortController = new AbortController()
     activeRequestRef.current = abortController
     isSendingRef.current = true
@@ -54,6 +82,7 @@ function App() {
     setContextNotice(nextContextNotice)
 
     async function runRequest() {
+      let reply = ''
       try {
         const response = await fetch('http://localhost:8000/chat/stream', {
           method: 'POST',
@@ -83,7 +112,6 @@ function App() {
         }
         if (!response.body) throw new Error('Clove returned an empty stream. Please try again.')
 
-        let reply = ''
         let completed = false
         for await (const event of readSseEvents(response.body)) {
           if (version !== requestVersion.current) return
@@ -93,11 +121,7 @@ function App() {
               throw new Error('Clove returned an invalid text event. Please try again.')
             }
             reply += event.data.text
-            setMessages((currentMessages) => currentMessages.map((message) => (
-              message.id === assistantId
-                ? { ...message, content: reply }
-                : message
-            )))
+            displayQueue.enqueue(event.data.text)
           } else if (event.event === 'done') {
             completed = true
           } else if (event.event === 'error') {
@@ -111,8 +135,16 @@ function App() {
 
         if (!completed) throw new Error('The reply stream ended early. Please try again.')
         if (!reply.trim()) throw new Error('Clove returned an empty reply. Please try again.')
+        setMessages((currentMessages) => currentMessages.map((message) => (
+          message.id === assistantId ? { ...message, content: reply } : message
+        )))
+        displayQueue.finish()
       } catch (requestError) {
         if (version !== requestVersion.current || requestError.name === 'AbortError') return
+        setMessages((currentMessages) => currentMessages.map((message) => (
+          message.id === assistantId ? { ...message, content: reply } : message
+        )))
+        displayQueue.finish()
         setError(
           requestError instanceof TypeError
             ? 'Could not connect to Clove. Check that the FastAPI server is running, then try again.'
@@ -136,12 +168,16 @@ function App() {
     requestVersion.current += 1
     activeRequestRef.current?.abort()
     activeRequestRef.current = null
+    displayQueueRef.current?.cancel()
+    displayQueueRef.current = null
     isSendingRef.current = false
     setMessages([])
     setIsLoading(false)
     setError('')
     setFailedRequest(null)
     setContextNotice('')
+    setStreamingMessageId(null)
+    setStreamingContent('')
   }
 
   return (
@@ -153,6 +189,8 @@ function App() {
           isLoading={isLoading}
           error={error}
           contextNotice={contextNotice}
+          streamingMessageId={streamingMessageId}
+          streamingContent={streamingContent}
           onRetry={() => sendMessage(failedRequest?.message ?? '', { retry: true })}
         />
         <MessageInput onSend={sendMessage} isLoading={isLoading} />
